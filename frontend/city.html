@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>厄尔尼诺城市微电网 · 3D 上帝视角沙盒</title>
+  <link rel="stylesheet" href="/static/css/city.css" />
+</head>
+<body class="mode-game on-title">
+  <!-- ==================== 移动端竖屏拦截：横屏引导遮罩 ==================== -->
+  <div id="rotate-overlay" class="rotate-overlay" aria-live="polite">
+    <div class="rotate-card">
+      <div class="rotate-phone-ico">📱</div>
+      <h2>请将手机 / 平板横屏握持</h2>
+      <p>3D 电网沙盒为横屏调度视野设计，横屏后将自动进入全视野触控模式（支持单指平移、双指捏合缩放/旋转/调俯仰）。</p>
+      <button id="btn-try-lock-landscape" class="btn btn-gold" type="button">🔄 尝试切换横屏</button>
+    </div>
+  </div>
+
+  <!-- ==================== 游戏主开始界面 (Title Screen) ==================== -->
+  <div id="title-screen" class="title-screen">
+    <div class="title-glass">
+      <div class="title-hero">
+        <div class="title-emblem">⚡ GRIDCITY · 3D POWER SANDBOX</div>
+        <h1>厄尔尼诺城市微电网</h1>
+        <p class="title-sub">
+          在真实水力侵蚀 3D 山川地形上规划风光水储与 35kV 输电环网，直面 41℃ 极端热浪、交流潮流、线损经济学与电网故障大考
+        </p>
+      </div>
+
+      <div class="title-modes">
+        <div class="mode-card featured">
+          <div class="mc-tag">推荐玩法 · 7 天大考</div>
+          <div class="mc-icon">🎮</div>
+          <h3>游戏经营模式</h3>
+          <p>真实资金预算、分时电价套利、I²R 线损核算、35kV 升压与 Lv.2 技改，从 Day 1 温和起步扛过 Day 7 超强厄尔尼诺风暴！</p>
+          <div class="mc-actions">
+            <button id="btn-title-game-quick" class="btn btn-gold">🚀 快速开始经营</button>
+            <button id="btn-title-game-custom" class="btn btn-ghost">⚙️ 自定义规模与难度</button>
+          </div>
+        </div>
+
+        <div class="mode-card pro-card">
+          <div class="mc-tag cyan">无限资金 · 硬核实验</div>
+          <div class="mc-icon">🔬</div>
+          <h3>专业研究模式</h3>
+          <p>完整极坐标交流牛顿-拉夫逊潮流（AC-NR）+ UVLS 低电压减载保护，自由切换四季、涨枯水期、最大/最小运行方式与雷击故障注入。</p>
+          <div class="mc-actions">
+            <button id="btn-title-pro" class="btn btn-primary">🔬 进入专业沙盒</button>
+          </div>
+        </div>
+
+        <div class="mode-card scada-card scada-link">
+          <div class="mc-tag purple">时域示波 · 算法对抗</div>
+          <div class="mc-icon">📟</div>
+          <h3>SCADA 控制实验室</h3>
+          <p>单母线 50Hz 频率动态示波器与 24 小时 Rule+PID vs SciPy MPC 前瞻预测控制同屏量化对抗。</p>
+          <div class="mc-actions">
+            <a href="/scada" class="btn btn-ghost" style="text-decoration:none;text-align:center">📟 打开 SCADA 实验室</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="title-footer">
+        <button id="btn-title-saves" class="btn btn-sm btn-ghost">📂 读取蓝图存档</button>
+        <button id="btn-title-tour" class="btn btn-sm btn-ghost">🚀 5 步交互新手引导</button>
+        <button id="btn-title-manual" class="btn btn-sm btn-ghost">📘 图解调度手册</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 纯净观赏模式退出微提示 (快捷键 H) -->
+  <button id="pure-view-exit" class="pure-view-exit hidden" title="退出纯净观赏模式 [H]">👁 纯净观赏模式 · 按 H 或点此退出</button>
+
+  <!-- 任务达成 / 科技时代解锁金色喜报横幅 -->
+  <div id="unlock-banner" class="unlock-banner hidden">
+    <div id="ub-title" class="ub-title">🎉 任务达成！</div>
+    <div id="ub-sub" class="ub-sub">获得补贴 +¥65万 · 解锁新科技</div>
+  </div>
+
+  <div class="city-shell">
+    <!-- ==================== 极简精炼顶栏（C 位突出金钱 + 日期 + 播放主控） ==================== -->
+    <header class="city-topbar">
+      <!-- 左侧：折叠主菜单 + 精简品牌标 -->
+      <div class="tb-left">
+        <div class="popover-anchor">
+          <button id="btn-main-menu" class="btn btn-menu" title="打开系统菜单：切换模式、存档、画质、音效、手册">☰ 菜单 ▾</button>
+          <div id="main-menu-popover" class="hud-popover menu-popover hidden">
+            <button id="menu-back-title" class="pop-item">🏠 返回开始界面 / 切换模式</button>
+            <button id="btn-new-game" class="pop-item game-only">🆕 自定义新开局（规模/难度）</button>
+            <button id="btn-saves" class="pop-item">💾 蓝图存档与导入导出</button>
+            <div class="pop-sep"></div>
+            <button id="btn-vfx-quality" class="pop-item">✨ 画面特效：高画质</button>
+            <button id="btn-sfx-toggle" class="pop-item">🔊 调度音效：开启</button>
+            <button id="btn-advisor-toggle" class="pop-item">🩺 实时诊断顾问：开启</button>
+            <button id="menu-pure-view" class="pop-item">👁 纯净观赏模式 [快捷键 H]</button>
+            <div class="pop-sep"></div>
+            <button id="btn-help" class="pop-item">📘 新手引导与图解手册</button>
+            <a href="/scada" class="pop-item scada-link" style="text-decoration:none">📟 切换至 SCADA 实验室</a>
+          </div>
+        </div>
+        <div class="brand-badge">⚡ GRIDCITY</div>
+        <span id="topbar-mode-tag" class="mode-chip">🎮 经营</span>
+      </div>
+
+      <!-- 顶栏 C 位核心区：大号金钱 + 天数时钟 + 主播放大按钮！ -->
+      <div class="tb-center hero-c-zone">
+        <div id="game-cash-pill" class="hero-cash-pill game-only" title="电网公司可用现金与当前实时现金流速（负债超 -¥80万 破产）">
+          <span class="cash-ico">💰</span>
+          <strong id="game-cash-val" class="mono">¥420.0万</strong>
+          <small id="game-cashflow-val" class="mono">+0.0/h</small>
+          <div id="cash-delta-anchor" class="cash-delta-anchor"></div>
+        </div>
+
+        <div class="hero-time-cluster">
+          <div id="game-day-badge" class="day-chip game-only" title="7 天厄尔尼诺升级挑战进度">
+            <strong id="game-day-num" class="mono">Day 1/7</strong>
+            <span id="game-day-oni" class="mono accent-amber">+0.7℃</span>
+          </div>
+          <div class="clock-box">
+            <span id="city-clock" class="clock-num mono">00:00</span>
+            <span class="clock-sub mono">/24:00</span>
+          </div>
+        </div>
+
+        <div class="hero-play-cluster">
+          <button id="btn-play" class="btn btn-hero-play">▶ 开始风暴</button>
+          <button id="btn-step" class="btn btn-sm btn-ghost" title="单步推进5分钟">⏭</button>
+          <button id="btn-speed" class="btn btn-sm btn-ghost mono" title="切换流速">2x</button>
+          <button id="btn-reset-time" class="btn btn-sm btn-ghost pro-only" title="重置时钟到00:00">↻</button>
+        </div>
+      </div>
+
+      <!-- 右侧：精炼核心电气红线（频率 + 电压 + 状态灯） -->
+      <div class="tb-right">
+        <div class="freq-badge" id="city-freq-badge">
+          <span class="fb-lbl">频率</span>
+          <strong id="city-freq-val" class="mono">50.00</strong>
+          <small>Hz</small>
+          <span id="city-h-val" class="fb-h mono">H=3.6s</span>
+        </div>
+        <div class="volt-badge" id="city-volt-badge" title="全网最低~最高母线电压标幺值（安全带 0.95~1.05 p.u.）">
+          <span class="fb-lbl">电压</span>
+          <strong id="city-volt-val" class="mono">1.00~1.00</strong>
+          <small>pu</small>
+        </div>
+        <div id="city-status-pill" class="status-pill normal">
+          <span class="led"></span>
+          <span id="city-status-text">运行正常</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== 全屏真 3D 沙盒主画布 + 轻量化可折叠 HUD ==================== -->
+    <main class="viewport-stage">
+      <canvas id="iso-canvas" class="iso-canvas"></canvas>
+
+      <!-- 左上极简 1 行：实时气象电价 + 可折叠「局势/环境」抽屉 + 智能诊断条 -->
+      <div class="hud-topleft">
+        <div class="topleft-row1">
+          <div class="weather-strip">
+            <div class="ws-item"><span>气温</span><strong id="hud-temp" class="mono">28.0℃</strong></div>
+            <div class="ws-item"><span>风速</span><strong id="hud-wind" class="mono">7.5 m/s</strong></div>
+            <div class="ws-item"><span>光照</span><strong id="hud-solar" class="mono">0%</strong></div>
+            <div class="ws-item"><span>水文</span><strong id="hud-hydro" class="mono accent-cyan">涨水 100%</strong></div>
+            <div class="ws-item game-only" title="当前分时上网售电电价（晚高峰 18~22 点 ¥1.52/kWh 最高！）"><span>电价</span><strong id="hud-tou" class="mono accent-amber">¥0.42</strong></div>
+          </div>
+
+          <div class="popover-anchor">
+            <button id="btn-env-drawer" class="btn-env-toggle" title="展开/收起今日任务简报、电气硬核度或专业模式地形与运行方式控制">
+              <span class="game-only">🎛 局势/硬核 ▾</span>
+              <span class="pro-only">🎛 地形/气候/运行方式 ▾</span>
+            </button>
+            <div id="env-drawer-popover" class="hud-popover env-popover hidden">
+              <!-- 游戏模式折叠内容：今日简报 + 硬核度切换 -->
+              <div class="game-only env-drawer-body">
+                <div class="env-brief-card">
+                  <strong id="game-mission-title" class="gm-title">Day 1 · 温和起步</strong>
+                  <p id="game-mission-brief" class="gm-brief-full">利用分时峰谷电价赚取第一桶金，顺手加固跨河主干线。</p>
+                </div>
+                <div class="env-field">
+                  <label>电气物理硬核度</label>
+                  <select id="realism-select" class="terrain-select realism-select"></select>
+                </div>
+              </div>
+
+              <!-- 专业模式折叠内容：ONI + 地形 + 面积 + 四季 + 水期 + 运行方式 -->
+              <div class="pro-only env-drawer-body">
+                <div class="env-field">
+                  <label>🌡 厄尔尼诺 ONI <strong id="city-oni-val" class="mono accent-amber">+2.4℃</strong></label>
+                  <input id="city-oni-slider" type="range" min="0" max="3.2" step="0.1" value="2.4" style="width:100%;accent-color:#f59e0b" />
+                </div>
+                <div class="env-grid-2">
+                  <select id="terrain-preset-select" class="terrain-select" title="切换 3D 地形地貌"></select>
+                  <select id="map-size-select" class="terrain-select size-select" title="切换地图面积规格"></select>
+                  <select id="season-select" class="terrain-select" title="切换四季气候"></select>
+                  <select id="hydro-regime-select" class="terrain-select hydro-select" title="切换涨/平/枯水期"></select>
+                  <select id="opmode-select" class="terrain-select opmode-select" title="切换最大/最小运行方式"></select>
+                  <button id="btn-random-terrain" class="mini-hud-btn">🎲 随机换地形</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 游戏模式：极简常驻当前目标链卡（手机横屏支持一键折叠为单行胶囊） -->
+        <div id="mission-card" class="mission-card game-only">
+          <div class="mc-top">
+            <span id="mc-step-tag" class="mc-step-tag mono">目标 1/6 · 传统水火配网期</span>
+            <div class="mc-top-right">
+              <span id="mc-reward-tag" class="mc-reward-tag mono">🎁 +¥65万</span>
+              <button id="mc-toggle-btn" class="mc-toggle-btn" title="折叠/展开任务详情" type="button">▾</button>
+            </div>
+          </div>
+          <div class="mc-title-row">
+            <strong id="mc-title">🚨 紧急送电：点亮黑灯城区</strong>
+            <button id="mc-action-btn" class="mc-act-btn">📍 定位黑灯城区</button>
+          </div>
+          <p id="mc-desc" class="mc-desc">按 [8] 选「⚡拉电线」，将黑灯的医院和 CBD 连到变电站或邻近电源！</p>
+          <div class="mc-prog-row">
+            <div class="mc-prog-track"><div id="mc-prog-fill" class="mc-prog-fill" style="width:50%"></div></div>
+            <span id="mc-prog-num" class="mc-prog-num mono">2/4</span>
+          </div>
+          <div id="mc-unlock-row" class="mc-unlock-row">🔓 完成后解锁：☀️ 光伏 + 🌀 风电 + 🔀 双分裂导线</div>
+        </div>
+
+        <!-- 1 行实时智能诊断小顾问 (健康时极简柔和，告警时醒目亮起，点击可一键定位!) -->
+        <div id="advisor-bar" class="advisor-bar ok" title="点击可自动选中诊断提到的线路或无功设备">
+          <span class="adv-ico">🩺</span>
+          <span id="advisor-text" class="adv-text">正在扫描全网状态...</span>
+          <span id="advisor-action-hint" class="adv-hint"></span>
+        </div>
+
+        <div id="toast-box" class="toast-box hidden"></div>
+      </div>
+
+      <!-- 触屏两段式确认建造浮条 & 退出当前工具按钮（仅触控交互时显示，PC 鼠标零打扰） -->
+      <div id="touch-confirm-bar" class="touch-confirm-bar hidden">
+        <div class="tcb-info">
+          <strong id="tcb-title">选址确认</strong>
+          <span id="tcb-sub">海拔 · 效率 · 造价</span>
+        </div>
+        <div class="tcb-actions">
+          <button id="btn-tcb-ok" class="btn btn-sm btn-gold" type="button">✅ 确认</button>
+          <button id="btn-tcb-cancel" class="btn btn-sm btn-ghost" type="button">✕</button>
+        </div>
+      </div>
+      <button id="btn-touch-cancel-tool" class="touch-cancel-tool hidden" type="button">✕ 退出当前工具</button>
+
+      <!-- 屏幕最左缘：极窄竖排纯图标图层条（38px 宽，零遮挡 1 键切换图层！） -->
+      <div class="layer-rail" title="点击一键切换 3D 地形与能源热力图层">
+        <button class="layer-btn rail-btn active" data-layer="terrain" title="🗺 真实 3D 地貌视图">🗺</button>
+        <button class="layer-btn rail-btn" data-layer="voltage" title="⚡ 全网母线电压分布 (p.u.)">⚡</button>
+        <button class="layer-btn rail-btn" data-layer="loss" title="🔥 输电线损热力图 (I²R)">🔥</button>
+        <button class="layer-btn rail-btn" data-layer="wind" title="💨 山脊风能资源图">💨</button>
+        <button class="layer-btn rail-btn" data-layer="solar" title="☀️ 向阳坡光伏资源图">☀️</button>
+        <button class="layer-btn rail-btn" data-layer="hydro" title="💧 河道水头落差 ΔH">💧</button>
+        <div class="rail-sep"></div>
+        <button id="btn-contours" class="rail-btn active" title="⛰ 开启/关闭 3D 地形等高线">⛰</button>
+        <button id="btn-cam-reset" class="rail-btn" title="🎥 复位 3D 视角 [快捷键 R]（右键拖拽或 Q/E 旋转）">🎥</button>
+      </div>
+
+      <!-- 左下角悬浮：交互式 5 步新手任务卡 + 极简颜色图例条 -->
+      <div class="hud-bottomleft">
+        <div id="tour-card" class="tour-card hidden">
+          <div class="tour-head">
+            <span id="tour-step-badge" class="tour-badge mono">步骤 1 / 5</span>
+            <strong id="tour-title">启动仿真，看懂电线颜色</strong>
+            <button id="tour-close" class="tour-x" title="退出新手引导">✕</button>
+          </div>
+          <p id="tour-desc" class="tour-desc"></p>
+          <div id="tour-tip" class="tour-tip"></div>
+          <div class="tour-foot">
+            <div class="tour-dots" id="tour-dots"></div>
+            <div class="tour-btns">
+              <button id="tour-prev" class="btn btn-sm btn-ghost">上一步</button>
+              <button id="tour-next" class="btn btn-sm btn-primary">下一步 ▸</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="legend-strip" title="输电线颜色与母线电压光环速查图例">
+          <span class="lg-item"><i class="lg-line" style="background:#22d3ee"></i>正常</span>
+          <span class="lg-item"><i class="lg-line" style="background:#f59e0b"></i>重载</span>
+          <span class="lg-item"><i class="lg-line" style="background:#ef4444"></i>过载</span>
+          <span class="lg-item"><i class="lg-dash"></i>跳闸</span>
+          <span class="lg-sep"></span>
+          <span class="lg-item"><i class="lg-ring" style="border-color:#f97316"></i>欠压</span>
+          <span class="lg-item"><i class="lg-ring" style="border-color:#d946ef"></i>过压</span>
+        </div>
+      </div>
+
+      <!-- 右侧可折叠信息栏 -->
+      <aside id="hud-right" class="hud-right">
+        <button id="btn-right-collapse" class="right-collapse-tab" title="收起/展开右侧遥测与检视面板">❯</button>
+
+        <div class="hud-section">
+          <div class="hs-head">
+            <h3>🏙 电力总览</h3>
+            <div style="display:flex;gap:4px;align-items:center">
+              <span id="hud-solver-chip" class="mini-chip mono" title="当前潮流算法与收敛状态">FDLF</span>
+              <span id="hud-capex" class="mini-chip mono">基建 ¥0万</span>
+            </div>
+          </div>
+          <div class="power-bar-row">
+            <span>发电 <strong id="hud-gen" class="mono accent-green">0kW</strong></span>
+            <span>线损 <strong id="hud-loss" class="mono accent-amber">0kW (0%)</strong></span>
+            <span>需求 <strong id="hud-demand" class="mono">0kW</strong></span>
+          </div>
+          <div class="supply-track">
+            <div id="hud-supply-fill" class="supply-fill" style="width: 100%"></div>
+          </div>
+          <div class="mini-kpi-grid">
+            <div class="mk" id="mk-blackout">
+              <span>停电街区</span>
+              <strong id="hud-blackout" class="mono">0</strong>
+            </div>
+            <div class="mk" id="mk-lines">
+              <span>过载/跳闸线</span>
+              <strong id="hud-lines-alert" class="mono">0 / 0</strong>
+            </div>
+            <div class="mk" id="mk-voltage">
+              <span>欠压/过压</span>
+              <strong id="hud-volt-alert" class="mono">0 / 0</strong>
+            </div>
+            <div class="mk">
+              <span>无功(+/-)</span>
+              <strong id="hud-q-comp" class="mono">+0 / 0</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- 可折叠：迷你 50Hz 频率示波器 -->
+        <div class="hud-section collapsible-sec" id="sec-freq">
+          <div class="hs-head clickable-head" data-collapse-target="sec-freq">
+            <h3>📈 50Hz 频率 <span class="sec-caret">▾</span></h3>
+            <div class="algo-switch" onclick="event.stopPropagation()">
+              <button class="as-btn" data-mode="pid" title="被动响应用法">PID</button>
+              <button class="as-btn active" data-mode="mpc" title="前瞻预充与爬坡">MPC</button>
+            </div>
+          </div>
+          <div class="sec-body">
+            <canvas id="mini-freq-canvas" class="mini-freq-canvas"></canvas>
+          </div>
+        </div>
+
+        <!-- 智能按需展开：节点/线路检查器（未选中时极简 1 行，点击物体自动展开！） -->
+        <div class="hud-section inspector-section compact-empty" id="sec-inspector">
+          <div class="hs-head">
+            <h3 id="insp-title">🔍 检视面板</h3>
+            <span id="insp-badge" class="mini-chip">点击地图物体</span>
+          </div>
+          <div id="insp-body" class="insp-body">
+            <p class="insp-empty">点击建筑、输电线或空地查看参数与技改升级。</p>
+          </div>
+        </div>
+
+        <!-- 默认折叠为 1 行最新快讯的调度日志 -->
+        <div class="hud-section log-section collapsible-sec collapsed" id="sec-log">
+          <div class="hs-head clickable-head" data-collapse-target="sec-log">
+            <h3>📟 调度快讯 <span class="sec-caret">▸</span></h3>
+            <span id="log-latest-chip" class="log-preview-text">等待调度事件...</span>
+          </div>
+          <div class="sec-body">
+            <div id="city-log-list" class="city-log-list"></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- ==================== 精简底部《天际线》风格建造工具栏 ==================== -->
+    <footer class="build-dock">
+      <div class="dock-group">
+        <button class="tool-btn active" data-tool="inspect" title="检视建筑与输电线 [1]">
+          <span class="tb-key">1</span>
+          <span class="tb-ico">🔍</span>
+          <span class="tb-lbl">检视</span>
+        </button>
+        <button class="tool-btn" data-tool="pv" title="光伏电站 220kW（零燃料费，向阳南坡加成）[2]">
+          <span class="tb-key">2</span>
+          <span class="tb-ico">☀️</span>
+          <span class="tb-lbl">光伏</span>
+          <span class="tb-cost mono game-only">¥110万</span>
+        </button>
+        <button class="tool-btn" data-tool="wind" title="风力发电 200kW（零燃料费，山脊风口显著加成）[3]">
+          <span class="tb-key">3</span>
+          <span class="tb-ico">🌀</span>
+          <span class="tb-lbl">风电</span>
+          <span class="tb-cost mono game-only">¥140万</span>
+        </button>
+        <button class="tool-btn" data-tool="hydro" title="调节水电站 220kW（自带水库，涨水扛基荷、枯水调峰调频）[4]">
+          <span class="tb-key">4</span>
+          <span class="tb-ico">🌊</span>
+          <span class="tb-lbl">水电站</span>
+          <span class="tb-cost mono game-only">¥180万</span>
+        </button>
+        <button class="tool-btn tool-pumped" data-tool="pumped_hydro" title="抽水蓄能电站 240kW/1100kWh（高落差河道 ΔH≥22m，低谷抽水、尖峰套利稳频）">
+          <span class="tb-ico">♻️</span>
+          <span class="tb-lbl">抽蓄站</span>
+          <span class="tb-cost mono game-only">¥230万</span>
+        </button>
+        <button class="tool-btn" data-tool="gt" title="燃气电厂 320kW（主力可控与同步惯量，需天然气燃料费）[5]">
+          <span class="tb-key">5</span>
+          <span class="tb-ico">🔥</span>
+          <span class="tb-lbl">燃机</span>
+          <span class="tb-cost mono game-only">¥240万</span>
+        </button>
+        <button class="tool-btn" data-tool="bess" title="储能站 220kW/660kWh（峰谷套利与毫秒级平抑乌云）[6]">
+          <span class="tb-key">6</span>
+          <span class="tb-ico">🔋</span>
+          <span class="tb-lbl">储能</span>
+          <span class="tb-cost mono game-only">¥160万</span>
+        </button>
+        <button class="tool-btn tool-cap" data-tool="capacitor" title="并联电容器组 (+Q 最高255kvar，治理最大方式/重载低电压)">
+          <span class="tb-ico">🟦</span>
+          <span class="tb-lbl">电容器</span>
+          <span class="tb-cost mono game-only">¥38万</span>
+        </button>
+        <button class="tool-btn tool-reac" data-tool="reactor" title="并联电抗器 (-Q 最高-255kvar，治理最小方式/轻载过电压)">
+          <span class="tb-ico">🟪</span>
+          <span class="tb-lbl">电抗器</span>
+          <span class="tb-cost mono game-only">¥42万</span>
+        </button>
+        <button class="tool-btn" data-tool="substation" title="变电站枢纽（内置有载调压分接头 OLTC，35kV 降压中继）[7]">
+          <span class="tb-key">7</span>
+          <span class="tb-ico">🔌</span>
+          <span class="tb-lbl">变电站</span>
+          <span class="tb-cost mono game-only">¥45万</span>
+        </button>
+        <button class="tool-btn tool-line" data-tool="line" title="点击两个建筑架设输电线；重复连线升级双回线 [8]">
+          <span class="tb-key">8</span>
+          <span class="tb-ico">⚡</span>
+          <span class="tb-lbl">拉电线</span>
+        </button>
+        <button class="tool-btn tool-danger" data-tool="demolish" title="拆除自建电源或输电线（游戏模式退还 70% 折旧，不可拆城市负荷）[9]">
+          <span class="tb-key">9</span>
+          <span class="tb-ico">🗑</span>
+          <span class="tb-lbl">拆除</span>
+        </button>
+      </div>
+
+      <!-- 专业模式专属：折叠式「⚡ 沙盒/灾难工具」上拉面板，保持底部栏极其精炼 -->
+      <div class="dock-sep pro-only"></div>
+      <div class="popover-anchor pro-only">
+        <button id="btn-pro-tools" class="dock-pill" title="展开专业模式预设重建与极端故障注入面板">⚡ 灾难/预设 ▴</button>
+        <div id="pro-tools-popover" class="hud-popover pro-dock-popover hidden">
+          <div class="pop-title">⛈ 极端天气与故障注入</div>
+          <div class="pop-grid-2">
+            <button class="disaster-pill" data-disaster="cloud">⛈ 召唤乌云</button>
+            <button class="disaster-pill" data-disaster="heat">🔥 极端热浪</button>
+            <button class="disaster-pill" data-disaster="wind_lull">🌫 静稳无风</button>
+            <button class="disaster-pill" data-disaster="line_fault">💥 线路雷击</button>
+          </div>
+          <div class="pop-sep"></div>
+          <div class="pop-title">🏙 拓扑预设</div>
+          <div class="pop-grid-2">
+            <button id="btn-preset-default" class="dock-pill">🏙 默认城市</button>
+            <button id="btn-preset-clear" class="dock-pill">🧹 清空重建</button>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== 布局蓝图存档库弹窗 ==================== -->
+  <div id="saves-modal" class="modal-backdrop hidden">
+    <div class="saves-card">
+      <div class="saves-head">
+        <div>
+          <h2>💾 电网布局蓝图存档库</h2>
+          <p class="saves-sub">保存在本地 <code>saves/</code> 文件夹，读档自动还原对应 3D 地形与面积并重置时钟到 00:00</p>
+        </div>
+        <button id="saves-close" class="btn btn-ghost">✕ 关闭</button>
+      </div>
+
+      <div class="saves-create-row">
+        <input id="save-name-input" type="text" class="save-input" placeholder="输入布局名称，例如：35kV环网低损版" maxlength="40" />
+        <button id="btn-save-now" class="btn btn-primary">💾 保存当前布局</button>
+        <label class="btn btn-ghost import-label" title="从电脑选择 .json 蓝图文件导入并载入">
+          📥 导入 JSON
+          <input id="import-file-input" type="file" accept=".json,application/json" style="display:none" />
+        </label>
+      </div>
+
+      <div id="saves-list" class="saves-list"></div>
+    </div>
+  </div>
+
+  <!-- 兼容保留：首次访问极简欢迎框（已由全新游戏开始界面接管） -->
+  <div id="welcome-modal" class="modal-backdrop hidden">
+    <div class="welcome-card">
+      <div class="wc-badge">⚡ 3D 城市微电网规划与调度沙盒</div>
+      <h2>欢迎来到厄尔尼诺城市电网驾驶舱</h2>
+      <p class="wc-desc">在真实 3D 山川地形上规划风光水储、架设环网输电线，应对极端热浪与电网故障。</p>
+      <div class="wc-actions">
+        <button id="btn-welcome-tour" class="btn btn-primary">🚀 开始 2 分钟交互引导</button>
+        <button id="btn-welcome-manual" class="btn btn-ghost">📘 先看图解速查手册</button>
+        <button id="btn-welcome-skip" class="btn btn-ghost">跳过，直接玩</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 图解速查手册弹窗 ==================== -->
+  <div id="manual-modal" class="modal-backdrop hidden">
+    <div class="manual-card">
+      <div class="saves-head">
+        <div>
+          <h2>📘 城市微电网调度与规划速查手册</h2>
+          <p class="saves-sub">3D 视角操作：左键点击交互/拖拽平移 · 右键拖拽(或Q/E) 360°旋转俯仰 · 滚轮缩放 · H 纯净模式</p>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button id="btn-manual-start-tour" class="btn btn-sm btn-primary">🚀 启动 5 步交互引导</button>
+          <button id="manual-close" class="btn btn-ghost">✕ 关闭</button>
+        </div>
+      </div>
+
+      <div class="manual-tabs">
+        <button class="mtab active" data-tab="flow">1. 潮流与颜色速懂</button>
+        <button class="mtab" data-tab="layout">2. 合理布局 4 条铁律</button>
+        <button class="mtab" data-tab="pq">3. 调频调压与运行方式</button>
+        <button class="mtab" data-tab="hydro">4. 地形选址与涨枯水期</button>
+      </div>
+
+      <div id="manual-body" class="manual-body"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 游戏模式：新开局参数配置弹窗 ==================== -->
+  <div id="new-game-modal" class="modal-backdrop hidden">
+    <div class="setup-card">
+      <div class="saves-head">
+        <div>
+          <h2>🎮 开启 7 天厄尔尼诺电网经营新局</h2>
+          <p class="saves-sub">用电侧（居民/商业/医院）将按所选城市规模在盆地随机分配，局中不可建删；你全权负责电源扩建、技改与电网调度！</p>
+        </div>
+        <button id="new-game-close" class="btn btn-ghost">✕ 关闭</button>
+      </div>
+
+      <div class="setup-section">
+        <div class="setup-label">1. 用电侧城市规模（决定地图面积与随机负荷数量）</div>
+        <div id="setup-scales" class="setup-grid"></div>
+      </div>
+
+      <div class="setup-section">
+        <div class="setup-label">2. 经营挑战难度（影响启动资金、负荷增幅、违约金与积雨云频次）</div>
+        <div id="setup-diffs" class="setup-grid"></div>
+      </div>
+
+      <div class="setup-section">
+        <div class="setup-label">3. 电气物理硬核度（局中也可随时在左上角「局势/硬核」切换）</div>
+        <div id="setup-realisms" class="setup-grid"></div>
+      </div>
+
+      <div class="setup-section">
+        <div class="setup-label">4. 3D 山川地貌原型</div>
+        <div id="setup-terrains" class="setup-grid"></div>
+      </div>
+
+      <div class="setup-foot">
+        <div id="setup-summary" class="setup-summary mono">预计启动资金：¥420万 · 4 座城市负荷区</div>
+        <button id="btn-start-new-game" class="btn btn-gold">🚀 正式开启第 1 天经营</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 游戏模式：每日财务结算 / 通关 / 破产弹窗 ==================== -->
+  <div id="day-report-modal" class="modal-backdrop hidden">
+    <div class="report-card">
+      <div id="report-banner" class="report-banner"></div>
+      <div id="report-ledger" class="report-ledger"></div>
+      <div id="report-forecast" class="report-forecast"></div>
+      <div id="report-actions" class="report-actions"></div>
+    </div>
+  </div>
+
+  <script src="/static/js/vendor/three.min.js"></script>
+  <script src="/static/js/sim_engine_browser.js"></script>
+  <script src="/static/js/sfx_engine.js"></script>
+  <script src="/static/js/iso_engine.js"></script>
+  <script src="/static/js/tutorial.js"></script>
+  <script src="/static/js/city_app.js"></script>
+</body>
+</html>

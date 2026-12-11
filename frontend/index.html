@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>厄尔尼诺微电网 / VPP 极端天气对抗沙盒</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <div class="cockpit">
+    <!-- ==================== 顶栏：一级指挥控制条 ==================== -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-badge">⚡ VPP</div>
+        <div class="brand-text">
+          <h1>厄尔尼诺微电网驾驶舱</h1>
+        </div>
+        <a href="/" class="btn btn-ghost btn-xs" style="text-decoration:none;border-color:rgba(34,211,238,0.45);color:#bae6fd">🏙 返回 2.5D 城市沙盒</a>
+
+        <!-- 低频配置入口：点击展开剧本与 ONI 设置浮层 -->
+        <div class="popover-anchor">
+          <button id="btn-scenario-drawer" class="scenario-pill" title="点击切换厄尔尼诺气象剧本或调整 ONI 强度">
+            <span class="sp-icon">🌡</span>
+            <span id="pill-scenario-name" class="sp-name">强厄尔尼诺综合风暴</span>
+            <span id="pill-oni" class="sp-oni mono">ONI +2.4℃</span>
+            <span class="sp-caret">▾</span>
+          </button>
+
+          <!-- 二级层：剧本与环境配置浮层抽屉 -->
+          <div id="scenario-popover" class="scenario-popover hidden">
+            <div class="popover-head">
+              <h3>🌡 厄尔尼诺气象剧本与强度配置</h3>
+              <button id="btn-close-popover" class="icon-btn" title="关闭">✕</button>
+            </div>
+            <label class="field-label" for="scenario-select">选择极端天气剧本</label>
+            <select id="scenario-select" class="select-input"></select>
+            <div class="popover-meta-row">
+              <span id="scenario-badge" class="tag tag-danger">极端 · 地狱难度</span>
+              <span class="popover-tip">切换剧本或调整 ONI 将自动重置仿真</span>
+            </div>
+            <p id="scenario-desc" class="scenario-desc"></p>
+
+            <div id="scenario-events-list" class="event-chips"></div>
+
+            <div class="slider-group">
+              <div class="slider-label">
+                <span>厄尔尼诺 ONI 强度指数</span>
+                <strong id="oni-val" class="mono accent-amber">+2.4 ℃</strong>
+              </div>
+              <input id="oni-slider" type="range" min="0" max="3.2" step="0.1" value="2.4" />
+              <div class="slider-ticks">
+                <span>0.0 (正常)</span>
+                <span>1.5 (强)</span>
+                <span>3.0 (超强)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 中央仿真时钟 + 频率核心表头 -->
+      <div class="topbar-center">
+        <div class="clock-compact">
+          <div class="clock-top">
+            <span id="sim-clock" class="clock-val mono">00:00</span>
+            <span class="clock-max mono">/24:00</span>
+          </div>
+          <div class="progress-track">
+            <div id="sim-progress" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="freq-compact" id="freq-hero">
+          <span class="freq-tag">频率</span>
+          <span id="freq-value" class="freq-num mono">50.00</span>
+          <span class="freq-unit">Hz</span>
+          <span id="inertia-val" class="inertia-badge mono">H=3.80s</span>
+        </div>
+
+        <div class="status-pill normal" id="status-pill">
+          <span class="led"></span>
+          <span id="status-text">就绪</span>
+        </div>
+      </div>
+
+      <!-- 右侧仿真控制按钮 -->
+      <div class="topbar-actions">
+        <button id="btn-play" class="btn btn-primary">▶ 开始</button>
+        <button id="btn-step" class="btn btn-ghost" title="单步推进 5 分钟">⏭</button>
+        <button id="btn-speed" class="btn btn-ghost mono" title="切换仿真倍速">2x</button>
+        <button id="btn-reset" class="btn btn-ghost" title="重置当前剧本">↻</button>
+        <button id="btn-pk" class="btn btn-accent">⚔ PID vs MPC PK</button>
+      </div>
+    </header>
+
+    <!-- ==================== 第二行：高密度单行遥测状态带 ==================== -->
+    <section class="telemetry-ribbon">
+      <div class="ribbon-group">
+        <div class="metric-chip">
+          <span class="mc-k">累计成本</span>
+          <strong id="kpi-cost" class="mc-v mono">¥0.0</strong>
+        </div>
+        <div class="metric-chip" id="kpi-shed-card">
+          <span class="mc-k">停电失负荷</span>
+          <strong id="kpi-shed" class="mc-v mono">0.0 kWh</strong>
+        </div>
+        <div class="metric-chip">
+          <span class="mc-k">最大频偏</span>
+          <strong id="kpi-fdev" class="mc-v mono">±0.000 Hz</strong>
+        </div>
+        <div class="metric-chip">
+          <span class="mc-k">绿电消纳</span>
+          <strong id="kpi-ren" class="mc-v mono">100.0%</strong>
+        </div>
+        <div class="metric-chip highlight-chip">
+          <span class="mc-k">综合评分</span>
+          <strong id="kpi-score" class="mc-v mono accent-cyan">100.0</strong>
+        </div>
+      </div>
+
+      <div class="ribbon-divider"></div>
+
+      <div class="ribbon-group weather-ribbon">
+        <div class="metric-chip">
+          <span class="mc-k">气温</span>
+          <strong id="w-temp" class="mc-v mono">--℃</strong>
+        </div>
+        <div class="metric-chip">
+          <span class="mc-k">辐照</span>
+          <strong id="w-irr" class="mc-v mono">-- W/m²</strong>
+        </div>
+        <div class="metric-chip">
+          <span class="mc-k">风速</span>
+          <strong id="w-wind" class="mc-v mono">-- m/s</strong>
+        </div>
+        <div class="metric-chip">
+          <span class="mc-k">云量</span>
+          <strong id="w-cloud" class="mc-v mono">--%</strong>
+        </div>
+        <div class="metric-chip">
+          <span class="mc-k">电价</span>
+          <strong id="tou-price" class="mc-v mono accent-green">¥0.36</strong>
+        </div>
+        <div class="metric-chip">
+          <span class="mc-k">净负荷</span>
+          <strong id="net-load-chip" class="mc-v mono accent-cyan">-- kW</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 主视口：三栏并行联动区 (左拓扑 / 中双波形 / 右操控) ==================== -->
+    <main id="cockpit-main" class="cockpit-main">
+      <!-- 左栏：微电网动态潮流拓扑图 -->
+      <section class="pane topology-pane" data-pane="topology">
+        <div class="pane-head">
+          <h2>🔌 源网荷储实时潮流拓扑</h2>
+          <div class="pane-tools">
+            <span id="kpi-curtail-sub" class="mini-tag">弃风弃光 0.0kWh</span>
+            <button class="icon-btn focus-btn" data-target="topology" title="放大聚焦 / 还原三栏">⤢</button>
+          </div>
+        </div>
+        <div id="topology-container" class="topology-wrap"></div>
+      </section>
+
+      <!-- 中栏：上下双通道高清示波器 -->
+      <section class="charts-column">
+        <div class="pane chart-pane" data-pane="freq">
+          <div class="pane-head">
+            <h2>📈 通道 1：系统频率示波器 (Hz)</h2>
+            <div class="pane-tools">
+              <div class="legend-inline">
+                <span><i class="dot" style="background:#22d3ee"></i>稳态</span>
+                <span><i class="dot" style="background:#f59e0b"></i>瞬态极值</span>
+                <span><i class="dot" style="background:#ef4444"></i>±0.5Hz红线</span>
+              </div>
+              <button class="icon-btn focus-btn" data-target="freq" title="放大聚焦 / 还原三栏">⤢</button>
+            </div>
+          </div>
+          <div class="canvas-holder">
+            <canvas id="chart-freq" class="chart-canvas"></canvas>
+          </div>
+        </div>
+
+        <div class="pane chart-pane" data-pane="power">
+          <div class="pane-head">
+            <h2>⚡ 通道 2：源荷功率 (kW) &amp; 储能 SOC (%)</h2>
+            <div class="pane-tools">
+              <div class="legend-inline">
+                <span><i class="dot" style="background:#f8fafc"></i>负荷</span>
+                <span><i class="dot" style="background:#facc15"></i>光伏</span>
+                <span><i class="dot" style="background:#38bdf8"></i>风电</span>
+                <span><i class="dot" style="background:#fb923c"></i>燃机</span>
+                <span><i class="dot" style="background:#34d399"></i>SOC%</span>
+                <span><i class="dot" style="background:#ef4444"></i>停电</span>
+              </div>
+              <button class="icon-btn focus-btn" data-target="power" title="放大聚焦 / 还原三栏">⤢</button>
+            </div>
+          </div>
+          <div class="canvas-holder">
+            <canvas id="chart-power" class="chart-canvas"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右栏：高频实时调度操控台 -->
+      <aside class="pane control-pane" data-pane="control">
+        <div class="pane-head">
+          <h2>🧠 策略切换 &amp; 实时操控</h2>
+          <span id="control-state-tag" class="tag tag-cyan">自动托管</span>
+        </div>
+
+        <!-- 策略三选一 -->
+        <div class="mode-grid">
+          <button class="mode-btn" data-mode="pid">
+            <strong>规则+PID</strong>
+            <span>被动响应</span>
+          </button>
+          <button class="mode-btn active" data-mode="mpc">
+            <strong>MPC 预测</strong>
+            <span>3h 优化</span>
+          </button>
+          <button class="mode-btn" data-mode="manual">
+            <strong>手动接管</strong>
+            <span>亲自调度</span>
+          </button>
+        </div>
+
+        <!-- 三通道实时调度滑块（自动模式下同步显示真实出力，拖动即无缝切入手动接管！） -->
+        <div id="dispatch-console" class="dispatch-console">
+          <div class="console-caption">
+            <span id="console-hint">自动模式同步遥测中 · 拖动任一滑块即接管控制</span>
+          </div>
+
+          <div class="ctrl-card">
+            <div class="ctrl-top">
+              <span>🔥 燃气轮机 GT</span>
+              <strong id="manual-gt-val" class="mono accent-orange">180 kW</strong>
+            </div>
+            <input id="manual-gt" type="range" min="0" max="600" step="10" value="180" />
+            <div class="ctrl-sub">
+              <span>0 kW</span>
+              <span>爬坡上限 ±55kW/步</span>
+              <span>600 kW</span>
+            </div>
+          </div>
+
+          <div class="ctrl-card">
+            <div class="ctrl-top">
+              <span>🔋 储能充放 BESS</span>
+              <strong id="manual-bess-val" class="mono accent-green">0 kW</strong>
+            </div>
+            <input id="manual-bess" type="range" min="-400" max="400" step="10" value="0" />
+            <div class="ctrl-sub">
+              <span>-400 充电</span>
+              <span id="console-soc-readout" class="mono accent-green">SOC 50.0%</span>
+              <span>+400 放电</span>
+            </div>
+          </div>
+
+          <div class="ctrl-card">
+            <div class="ctrl-top">
+              <span>❄ 空调需求侧削峰 DR</span>
+              <strong id="manual-dr-val" class="mono accent-cyan">0 kW</strong>
+            </div>
+            <input id="manual-dr" type="range" min="0" max="220" step="5" value="0" />
+            <div class="ctrl-sub">
+              <span>0 kW</span>
+              <span>柔性削减防停电</span>
+              <span>220 kW</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 实时气象事件告警卡 -->
+        <div id="event-banner" class="event-banner">
+          就绪：点击顶栏「▶ 开始」观察实时潮流，或直接点击「⚔ PID vs MPC PK」。
+        </div>
+      </aside>
+    </main>
+
+    <!-- ==================== 底部快捷坞：灾害注入 + 可展开决策日志 ==================== -->
+    <footer class="bottom-dock">
+      <div class="dock-injections">
+        <span class="dock-label">⚡ 灾害注入</span>
+        <button class="inj-chip" data-event="cloud_burst" title="注入持续1小时的超级积雨云，光伏骤降78%">
+          <span class="ic-title">⛈ 积雨云 -78%</span>
+          <span class="ic-rem"></span>
+        </button>
+        <button class="inj-chip" data-event="heat_spike" title="叠加 +4.5℃ 极端热浪，空调负荷暴增">
+          <span class="ic-title">🔥 +4.5℃热浪</span>
+          <span class="ic-rem"></span>
+        </button>
+        <button class="inj-chip" data-event="wind_lull" title="进入大气静稳状态，风电瞬间归零">
+          <span class="ic-title">🌫 静稳无风</span>
+          <span class="ic-rem"></span>
+        </button>
+        <button class="inj-chip" data-event="gt_outage" title="模拟燃机单机跳闸，可用容量降至45%">
+          <span class="ic-title">💥 燃机跳闸</span>
+          <span class="ic-rem"></span>
+        </button>
+      </div>
+
+      <div class="dock-log-bar">
+        <span class="dock-log-icon">📟</span>
+        <div id="latest-log-line" class="latest-log-line mono">
+          [00:00] 等待仿真启动...
+        </div>
+        <button id="btn-toggle-log" class="btn btn-ghost btn-xs">
+          历史日志 <span id="log-count" class="mono">(0)</span> ▴
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== 二级层：可向上展开的完整历史日志抽屉 ==================== -->
+  <div id="log-drawer" class="log-drawer hidden">
+    <div class="log-drawer-head">
+      <h3>📟 实时调度决策与告警完整记录</h3>
+      <button id="btn-close-log" class="icon-btn" title="收起日志">✕</button>
+    </div>
+    <div id="log-feed" class="log-feed"></div>
+  </div>
+
+  <!-- ==================== 二级层：PID vs MPC 24h 巅峰 PK 结算弹窗 ==================== -->
+  <div id="pk-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>⚔ 24 小时同剧本巅峰对抗：规则+PID vs MPC 模型预测控制</h2>
+          <p id="pk-subtitle" class="modal-sub">正在计算全天 288 步高精度仿真...</p>
+        </div>
+        <button id="pk-close" class="btn btn-ghost">✕ 关闭</button>
+      </div>
+
+      <div id="pk-loading" class="pk-loading">
+        <div class="spinner"></div>
+        <p>正在分别运行规则+PID 与 MPC 线性规划滚动优化（共 576 步物理仿真）...</p>
+      </div>
+
+      <div id="pk-content" class="hidden">
+        <div class="pk-banner">
+          <div>
+            <span class="pk-win-label">本场极端天气胜出策略</span>
+            <h3 id="pk-winner">--</h3>
+          </div>
+          <div class="pk-highlights">
+            <div class="pk-hl-item">
+              <span>节省总成本</span>
+              <strong id="pk-cost-saved" class="mono accent-green">--</strong>
+            </div>
+            <div class="pk-hl-item">
+              <span>减少停电失负荷</span>
+              <strong id="pk-shed-saved" class="mono accent-cyan">--</strong>
+            </div>
+            <div class="pk-hl-item">
+              <span>最大频偏改善</span>
+              <strong id="pk-freq-saved" class="mono accent-amber">--</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="pk-table-wrap">
+          <table class="pk-table">
+            <thead>
+              <tr>
+                <th>考核指标</th>
+                <th>规则 + PID（被动调频）</th>
+                <th>MPC 模型预测控制（3h 前瞻）</th>
+              </tr>
+            </thead>
+            <tbody id="pk-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="pk-charts-grid">
+          <div class="pane pk-chart-box">
+            <div class="pane-head">
+              <h2>📉 24h 系统频率轨迹对比 (Hz)</h2>
+              <div class="legend-inline">
+                <span><i class="dot" style="background:#f97316"></i>规则+PID</span>
+                <span><i class="dot" style="background:#22d3ee"></i>MPC</span>
+                <span><i class="dot" style="background:#ef4444"></i>49.5Hz红线</span>
+              </div>
+            </div>
+            <canvas id="pk-chart-freq" class="pk-canvas"></canvas>
+          </div>
+
+          <div class="pane pk-chart-box">
+            <div class="pane-head">
+              <h2>🔋 24h 储能 SOC (%) &amp; 停电对比</h2>
+              <div class="legend-inline">
+                <span><i class="dot" style="background:#f97316"></i>PID SOC</span>
+                <span><i class="dot" style="background:#34d399"></i>MPC SOC</span>
+                <span><i class="dot" style="background:#ef4444"></i>PID停电</span>
+              </div>
+            </div>
+            <canvas id="pk-chart-soc" class="pk-canvas"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/topology.js"></script>
+  <script src="/static/js/charts.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

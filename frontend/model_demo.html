@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>GridCity · 3D 设施精模三风格对比展厅 (A / B / C)</title>
+  <style>
+    :root {
+      --bg: #070e1c;
+      --glass: rgba(9, 17, 34, 0.86);
+      --border: rgba(56, 189, 248, 0.24);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --amber: #fbbf24;
+      --emerald: #34d399;
+      --rose: #fb7185;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+      user-select: none;
+    }
+    #stage-wrap {
+      position: fixed; inset: 0;
+    }
+    #gl-canvas, #hud-canvas {
+      position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    }
+    #hud-canvas { pointer-events: none; }
+
+    /* 顶部极简控制栏 */
+    .top-bar {
+      position: fixed; top: 10px; left: 12px; right: 12px; z-index: 30;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      pointer-events: none;
+    }
+    .panel {
+      pointer-events: auto;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 8px; padding-right: 6px;
+      border-right: 1px solid rgba(148,163,184,0.22);
+    }
+    .brand-badge {
+      background: linear-gradient(135deg, #06b6d4, #2563eb);
+      color: #fff; font-weight: 900; font-size: 11px; letter-spacing: 0.6px;
+      padding: 3px 8px; border-radius: 6px;
+    }
+    .brand-title { font-size: 13px; font-weight: 800; color: #f8fafc; }
+    .back-link {
+      font-size: 11.5px; color: #7dd3fc; text-decoration: none;
+      padding: 4px 8px; border-radius: 7px; border: 1px solid rgba(56,189,248,0.28);
+      background: rgba(14,165,233,0.12);
+    }
+    .back-link:hover { background: rgba(14,165,233,0.26); color: #fff; }
+
+    .ctrl-sep { width: 1px; height: 20px; background: rgba(148,163,184,0.22); margin: 0 2px; }
+    .chip-btn {
+      background: rgba(30, 41, 59, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      color: #cbd5e1;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s;
+      white-space: nowrap;
+    }
+    .chip-btn:hover { border-color: var(--cyan); color: #fff; background: rgba(14,165,233,0.2); }
+    .chip-btn.active {
+      background: linear-gradient(135deg, rgba(6,182,212,0.34), rgba(37,99,235,0.32));
+      border-color: var(--cyan);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(34,211,238,0.28);
+    }
+    .chip-btn.warn.active {
+      background: linear-gradient(135deg, rgba(239,68,68,0.38), rgba(185,28,28,0.34));
+      border-color: #f87171;
+      box-shadow: 0 0 12px rgba(239,68,68,0.35);
+    }
+    .chip-btn.gold.active {
+      background: linear-gradient(135deg, rgba(245,158,11,0.36), rgba(217,119,6,0.32));
+      border-color: var(--amber);
+      color: #fef08a;
+      box-shadow: 0 0 12px rgba(251,191,36,0.32);
+    }
+
+    /* 底部设施聚焦条 + 三风格图例 */
+    .bottom-dock {
+      position: fixed; left: 12px; right: 12px; bottom: 10px; z-index: 30;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      pointer-events: none;
+    }
+    .style-legend {
+      pointer-events: auto;
+      display: grid; grid-template-columns: repeat(3, minmax(220px, 310px)); gap: 8px;
+    }
+    .st-card {
+      background: rgba(9, 17, 34, 0.84);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148,163,184,0.22);
+      border-radius: 10px;
+      padding: 7px 11px;
+      cursor: pointer;
+      transition: all 0.16s;
+    }
+    .st-card:hover { transform: translateY(-2px); border-color: var(--cyan); }
+    .st-card.active {
+      border-color: var(--amber);
+      box-shadow: 0 0 16px rgba(251,191,36,0.28);
+      background: rgba(15, 28, 52, 0.94);
+    }
+    .st-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px; }
+    .st-name { font-size: 12.5px; font-weight: 800; color: #f8fafc; }
+    .st-tag { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 99px; }
+    .st-a .st-tag { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .st-b .st-tag { background: rgba(52,211,153,0.2); color: #6ee7b7; }
+    .st-c .st-tag { background: rgba(34,211,238,0.2); color: #67e8f9; }
+    .st-desc { font-size: 11px; color: var(--muted); line-height: 1.38; }
+
+    .fac-bar {
+      pointer-events: auto;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 8px;
+      display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .hint-pill {
+      position: fixed; left: 14px; top: 64px; z-index: 25;
+      background: rgba(8, 15, 30, 0.72);
+      border: 1px solid rgba(148,163,184,0.18);
+      color: #94a3b8;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11px;
+      pointer-events: none;
+    }
+    @media (max-width: 980px), (max-height: 540px) {
+      .style-legend { display: none; }
+      .hint-pill { display: none; }
+      .top-bar { top: 6px; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); }
+      .panel { padding: 4px 7px; gap: 4px; }
+      .chip-btn { padding: 3px 7px; font-size: 11px; }
+      .fac-bar { flex-wrap: nowrap; overflow-x: auto; max-width: calc(100vw - 16px); justify-content: flex-start; -webkit-overflow-scrolling: touch; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-wrap">
+    <canvas id="gl-canvas"></canvas>
+    <canvas id="hud-canvas"></canvas>
+  </div>
+
+  <!-- 顶部控制栏 -->
+  <header class="top-bar">
+    <div class="panel">
+      <div class="brand">
+        <span class="brand-badge">3D MODEL LAB</span>
+        <span class="brand-title">三套精模画风对比展厅</span>
+      </div>
+      <a href="/" class="back-link back-home-link">← 返回主沙盒</a>
+    </div>
+
+    <div class="panel">
+      <!-- 光照与停电状态 -->
+      <button class="chip-btn active" data-env="noon">☀️ 正午</button>
+      <button class="chip-btn" data-env="night">🌙 夜晚</button>
+      <button class="chip-btn warn" data-env="blackout">🚨 停电态</button>
+      <div class="ctrl-sep"></div>
+      <!-- 视角距离 -->
+      <button class="chip-btn active" data-cam="iso">🔭 游戏俯视</button>
+      <button class="chip-btn" data-cam="closeup">🔍 细节特写</button>
+      <div class="ctrl-sep"></div>
+      <!-- Lv.1 / Lv.2 物理进化 -->
+      <button class="chip-btn active" data-lv="1">Lv.1 标准</button>
+      <button class="chip-btn gold" data-lv="2">⭐ Lv.2 进化</button>
+      <div class="ctrl-sep"></div>
+      <!-- 旋转展台 -->
+      <button class="chip-btn" id="btn-spin">🔄 展台缓转</button>
+    </div>
+  </header>
+
+  <div class="hint-pill">🖱 左键旋转 · 右键平移 · 滚轮缩放 · 点击任意模型或下方按钮可同屏聚焦 A/B/C 三风格近景对比</div>
+
+  <!-- 底部三风格对比卡 + 8 类设施快捷聚焦条 -->
+  <footer class="bottom-dock">
+    <div class="style-legend">
+      <div class="st-card st-a" data-style="A">
+        <div class="st-head">
+          <span class="st-name">风格 A · 写实微缩工业 PBR</span>
+          <span class="st-tag">Canvas 纹理</span>
+        </div>
+        <div class="st-desc">波纹钢板、砖墙、百叶窗、红白警示烟囱、散热片与实景混凝土基座，写实工程质感强</div>
+      </div>
+      <div class="st-card st-b" data-style="B">
+        <div class="st-head">
+          <span class="st-name">风格 B · 微缩沙盘建筑描边</span>
+          <span class="st-tag">轮廓线稿</span>
+        </div>
+        <div class="st-desc">独立精品建筑配色 + 细腻几何线稿描边 + 围墙绿植小景，远近视角辨识度拉满</div>
+      </div>
+      <div class="st-card st-c" data-style="C">
+        <div class="st-head">
+          <span class="st-name">风格 C · 工业数字孪生科技</span>
+          <span class="st-tag">金属发光</span>
+        </div>
+        <div class="st-desc">深色阳极金属框架 + 高光铜绕组 + 状态指示灯条与霓虹幕墙，夜晚与调度科技感极强</div>
+      </div>
+    </div>
+
+    <div class="fac-bar" id="fac-bar">
+      <button class="chip-btn active" data-fac="all">🗂 全部 8 类矩阵</button>
+      <button class="chip-btn" data-fac="substation">🔌 变电站</button>
+      <button class="chip-btn" data-fac="capacitor">🟦 并联电容器</button>
+      <button class="chip-btn" data-fac="reactor">🟣 并联电抗器</button>
+      <button class="chip-btn" data-fac="hospital">🏥 市第一医院</button>
+      <button class="chip-btn" data-fac="gt">🔥 燃气电厂</button>
+      <button class="chip-btn" data-fac="bess">🔋 电化学储能</button>
+      <button class="chip-btn" data-fac="factory">🏭 工业区工厂</button>
+      <button class="chip-btn" data-fac="residential">🏘 居民小区</button>
+    </div>
+  </footer>
+
+  <script src="/static/js/vendor/three.min.js"></script>
+  <script src="/static/js/model_demo.js"></script>
+</body>
+</html>

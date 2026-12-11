@@ -1,0 +1,21 @@
+# Python 虚拟环境与缓存
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# PyInstaller 构建产物与超大可执行文件
+build/
+*.exe
+*.spec.bak
+
+# 本地运行存档与系统杂项
+saves/*.json
+.DS_Store
+Thumbs.db
+*.log
+
+# 个人 AI 协作规范文件与临时上传包（仅本机使用，不上传公开仓库）
+AGENTS.md
+_github_upload/
